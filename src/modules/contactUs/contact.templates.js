@@ -12,13 +12,13 @@ const assetsRoot = path.resolve(
   "../../assets"
 );
 
-const page = "#EEF1F6";
-const card = "#FFFFFF";
+const page = "#F3EDE3";
+const card = "#F7F1E7";
 const ink = "#1C1C1C";
 const muted = "#5E6972";
-const line = "#E2E6EB";
+const line = "#D9D0C3";
 const buttonBg = "#2B2B2B";
-const panel = "#D7EEF6";
+const panel = "#E8F4F8";
 
 const INLINE_IMAGES = {
   logo: {
@@ -26,6 +26,12 @@ const INLINE_IMAGES = {
     filename: "kakadikro-logo.png",
     cid: "kakadikro-logo@kakadikro.com",
     contentType: "image/png",
+  },
+  bg: {
+    file: path.join(assetsRoot, "bg.webp"),
+    filename: "kakadikro-bg.webp",
+    cid: "kakadikro-bg@kakadikro.com",
+    contentType: "image/webp",
   },
   facebook: {
     file: path.join(assetsRoot, "email", "facebook.png"),
@@ -136,7 +142,16 @@ const logoHtml = () => {
     return `<p style="margin:0; font-family:Arial, Helvetica, sans-serif; font-size:22px; line-height:28px; font-weight:bold; color:${ink};">Kaka Dikro</p>`;
   }
 
-  return img({ src, alt: "Kaka Dikro", width: 168 });
+  return img({ src, alt: "Kaka Dikro", width: 220 });
+};
+
+const bgStyle = (fallback) => {
+  const src = imageSrc("bg");
+  if (!src) {
+    return `background:${fallback};`;
+  }
+
+  return `background-color:${fallback}; background-image:url('${src}'); background-repeat:repeat; background-position:center top; background-size:cover;`;
 };
 
 const button = ({ href, label }) => `
@@ -232,7 +247,12 @@ const productBand = () => {
   `;
 };
 
-const shell = ({ preheader, cardRows, footerNote }) => `<!DOCTYPE html>
+const shell = ({ preheader, cardRows, footerNote }) => {
+  const bgSrc = imageSrc("bg");
+  const pageBg = bgStyle(page);
+  const cardBg = bgStyle(card);
+
+  return `<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -242,17 +262,22 @@ const shell = ({ preheader, cardRows, footerNote }) => `<!DOCTYPE html>
     <meta name="supported-color-schemes" content="light" />
     <title>Kakadikro</title>
   </head>
-  <body style="margin:0; padding:0; background:${page};">
+  <body style="margin:0; padding:0; ${pageBg}">
     <div style="display:none; max-height:0; overflow:hidden; mso-hide:all; font-size:1px; line-height:1px; color:${page};">
       ${escapeHtml(preheader)}
     </div>
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${page}" style="background:${page}; margin:0; padding:0;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${page}" style="${pageBg} margin:0; padding:0;">
       <tr>
-        <td align="center" style="padding:32px 16px;">
-          <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" align="center" bgcolor="${card}" style="width:100%; max-width:600px; background:${card}; margin:0 auto;">
+        <td align="center" background="${bgSrc || ""}" bgcolor="${page}" style="padding:32px 16px; ${pageBg}">
+          ${bgSrc ? `<!--[if gte mso 9]>
+          <v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:100%;">
+            <v:fill type="tile" src="${bgSrc}" color="${page}" />
+            <v:textbox style="mso-fit-shape-to-text:true" inset="0,0,0,0">
+          <![endif]-->` : ""}
+          <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" align="center" background="${bgSrc || ""}" bgcolor="${card}" style="width:100%; max-width:600px; ${cardBg} margin:0 auto;">
             ${cardRows}
           </table>
-          <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" align="center" style="width:100%; max-width:600px; margin:0 auto;">
+          <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" align="center" background="${bgSrc || ""}" style="width:100%; max-width:600px; margin:0 auto; ${pageBg}">
             <tr>
               <td align="center" style="padding:22px 12px 8px 12px;">
                 <p style="margin:0; font-family:Arial, Helvetica, sans-serif; font-size:13px; line-height:20px; color:${muted};">
@@ -276,11 +301,16 @@ const shell = ({ preheader, cardRows, footerNote }) => `<!DOCTYPE html>
               </td>
             </tr>
           </table>
+          ${bgSrc ? `<!--[if gte mso 9]>
+            </v:textbox>
+          </v:rect>
+          <![endif]-->` : ""}
         </td>
       </tr>
     </table>
   </body>
 </html>`;
+};
 
 const copyBlock = (inner) => `
   <tr>
@@ -365,7 +395,7 @@ export const buildAdminInquiryEmail = ({
   return {
     html,
     text,
-    attachments: attachmentsFor(["logo", "facebook", "instagram", "youtube"]),
+    attachments: attachmentsFor(["logo", "bg", "facebook", "instagram", "youtube"]),
   };
 };
 
@@ -426,6 +456,7 @@ export const buildUserConfirmationEmail = ({ name, subject, message, submittedAt
     text,
     attachments: attachmentsFor([
       "logo",
+      "bg",
       "facebook",
       "instagram",
       "youtube",
