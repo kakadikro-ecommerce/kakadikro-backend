@@ -116,6 +116,7 @@ Notes:
 - Product media is stored in private S3 as object keys. Product, cart, and order APIs return temporary presigned GET URLs.
 - `S3_BASE_URL` and `CLOUDFRONT_BASE_URL` are optional compatibility helpers for documents that still store full URLs instead of keys.
 - Do not commit AWS credentials. Local deploys can use `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. Production can use an IAM role instead.
+- Order label PDFs use Puppeteer/Chrome. On Amazon Linux EC2, install Chrome shared libraries once (e.g. `sudo dnf install -y atk at-spi2-atk cups-libs gtk3 libXcomposite libXdamage libXrandr libxkbcommon libdrm mesa-libgbm alsa-lib nss nspr pango cairo`), then restart the API. Optional: set `PUPPETEER_EXECUTABLE_PATH` if you use a system Chrome binary.
 
 ## Available Scripts
 

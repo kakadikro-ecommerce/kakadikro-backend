@@ -3,8 +3,8 @@ import User from "../user/user.model.js";
 import Product from "../product/product.model.js";
 import Cart from "../cart/cart.model.js";
 import Payment from "../payment/payment.model.js";
-import puppeteer from "puppeteer";
 import { buildOrderLabelHtml } from "./order-label.template.js";
+import { launchLabelBrowser } from "./order-label.browser.js";
 import {
   ensureFound,
   ensureValidObjectId,
@@ -841,12 +841,9 @@ export const generateOrderLabel = async (orderId) => {
 
     const html = buildOrderLabelHtml(data);
 
-    const browser = await puppeteer.launch({
-      headless: "new",
-      args: ["--no-sandbox", "--disable-setuid-sandbox"],
-    });
-
+    let browser;
     try {
+      browser = await launchLabelBrowser();
       const page = await browser.newPage();
       await page.setContent(html, { waitUntil: "domcontentloaded" });
 
@@ -863,9 +860,23 @@ export const generateOrderLabel = async (orderId) => {
         printBackground: true,
       });
     } finally {
-      await browser.close();
+      if (browser) {
+        await browser.close().catch(() => {});
+      }
     }
   } catch (error) {
+    const detail = String(error?.message || error || "");
+    if (
+      detail.includes("shared libraries") ||
+      detail.includes("Failed to launch the browser process") ||
+      detail.includes("libatk")
+    ) {
+      rethrowOrderServiceError(
+        error,
+        "Failed to generate label: Chrome dependencies missing on the server. Install Chrome shared libraries on EC2 (atk, cups-libs, gtk3, nss, etc.), then restart the API."
+      );
+    }
+
     rethrowOrderServiceError(error, "Failed to generate label");
   }
 };
