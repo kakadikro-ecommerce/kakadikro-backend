@@ -101,10 +101,9 @@ NEXT_PUBLIC_YOUTUBE_URL=https://www.youtube.com/@Kaka_Dikro
 NEXT_PUBLIC_INSTAGRAM_URL=https://www.instagram.com/kaka.dikro
 NEXT_PUBLIC_FACEBOOK_URL=https://www.facebook.com/share/1BRUZeNZr6/
 
-# Optional. Used only to extract object keys from legacy full S3/CloudFront URLs
-# stored in the database. Responses now use backend-generated presigned GET URLs.
+# Optional. Used only to extract object keys from legacy full S3 URLs
+# stored in the database. Responses use backend-generated presigned GET URLs.
 S3_BASE_URL=https://kakadikroproduct.s3.ap-south-1.amazonaws.com
-CLOUDFRONT_BASE_URL=https://your-cloudfront-domain
 ```
 
 Notes:
@@ -114,7 +113,7 @@ Notes:
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, and `SMTP_PASS` are required for Contact Us emails. The authenticated sender is `SMTP_USER`. Do not expose these values to the frontend.
 - `NEXT_PUBLIC_FACEBOOK_URL`, `NEXT_PUBLIC_INSTAGRAM_URL`, and `NEXT_PUBLIC_YOUTUBE_URL` are the social links used in email footers.
 - Product media is stored in private S3 as object keys. Product, cart, and order APIs return temporary presigned GET URLs.
-- `S3_BASE_URL` and `CLOUDFRONT_BASE_URL` are optional compatibility helpers for documents that still store full URLs instead of keys.
+- `S3_BASE_URL` is an optional compatibility helper for documents that still store full S3 URLs instead of keys.
 - Do not commit AWS credentials. Local deploys can use `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. Production can use an IAM role instead.
 - Order label PDFs use Puppeteer/Chrome. On Amazon Linux EC2, install Chrome shared libraries once (e.g. `sudo dnf install -y atk at-spi2-atk cups-libs gtk3 libXcomposite libXdamage libXrandr libxkbcommon libdrm mesa-libgbm alsa-lib nss nspr pango cairo`), then restart the API. Optional: set `PUPPETEER_EXECUTABLE_PATH` if you use a system Chrome binary.
 
@@ -339,7 +338,7 @@ The application uses these main MongoDB collections:
 - MongoDB connects through `src/config/database.js`.
 - Route groups are composed in `src/routes/index.js`.
 - Role access is enforced with `protect` and `authorizeRoles`.
-- Product media is stored in private S3 under generated `uploads/<uuid>.<ext>` keys. API responses replace those keys with temporary presigned GET URLs. CloudFront is not used.
+- Product media is stored in private S3 under generated `uploads/<uuid>.<ext>` keys. API responses replace those keys with temporary presigned GET URLs.
 - Keep Block Public Access enabled on `kakadikroproduct`. Do not add a public `s3:GetObject` bucket policy.
 - Browser access to presigned object URLs needs S3 CORS limited to the admin panel and website origins, with `GET` and `HEAD` only. Do not use `AllowedOrigins: ["*"]`.
 - For in-browser video seeking, that CORS rule must also allow the `Range` request header and expose `Accept-Ranges`, `Content-Range`, and `Content-Length`.

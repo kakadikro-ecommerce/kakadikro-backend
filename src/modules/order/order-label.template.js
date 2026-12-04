@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 
-const logoPath = path.resolve(process.cwd(), "src/assets/kde-logo.png");
+const logoPath = path.resolve(process.cwd(), "src/assets/logo.png");
 
 const getLogoDataUrl = () => {
   if (!fs.existsSync(logoPath)) {
@@ -82,7 +82,7 @@ export const buildOrderLabelHtml = (order) => {
             overflow: hidden;
             padding: 0;
             color: #1b1b1b;
-            font-family: Arial, Helvetica, sans-serif;
+            font-family: Alan Sans, sans-serif;
             font-size: 16px;
             line-height: 1.28;
           }
@@ -92,37 +92,44 @@ export const buildOrderLabelHtml = (order) => {
             width: 100%;
             background: #ffffff;
             overflow: hidden;
-            padding: 4px 12px 8px;
+            padding: 8px 12px 8px;
             position: relative;
           }
 
           .content {
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 4px;
             height: 100%;
           }
 
           .brand {
             align-items: center;
             display: flex;
+            flex: 0 0 72px;
+            height: 72px;
             justify-content: center;
-            min-height: 80px;
+            overflow: hidden;
+            width: 100%;
           }
 
           .logo-wrap {
             align-items: center;
             display: flex;
-            height: 78px;
+            height: 100%;
             justify-content: center;
+            max-width: 280px;
             width: 100%;
           }
 
           .logo {
             display: block;
-            height: 150px;
-            max-width: 340px;
+            height: auto;
+            max-height: 68px;
+            max-width: 100%;
             object-fit: contain;
+            object-position: center center;
+            width: auto;
           }
 
           .address-block {

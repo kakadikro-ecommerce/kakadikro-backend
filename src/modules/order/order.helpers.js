@@ -1,6 +1,7 @@
 import AppError from "../../shared/errors/app-error.js";
 import { badRequest, createHttpError, forbidden } from "../../shared/errors/http-error.js";
-import { extractImageKey, getPublicMediaUrl, isFullUrl } from "../../shared/utils/image.js";
+import { extractImageKey, isFullUrl } from "../../shared/utils/image.js";
+import { getPresignedGetUrls } from "../../shared/upload/presign.js";
 
 const getAttributeValue = (attributes, key) => {
   if (!attributes) {
@@ -97,6 +98,9 @@ export const normalizeOrderImages = async (order) => {
     // make historical orders show a different product's photo.
     extractImageKey(item.productImage || item.product?.images?.[0]?.url || "")
   );
+  const keysToSign = imageKeys.filter((key) => key && !isFullUrl(key));
+  const urlMap = await getPresignedGetUrls(keysToSign);
+
   orderData.items = orderData.items.map((item, index) => {
     const imageKey = imageKeys[index];
     let productImage = "";
@@ -104,7 +108,7 @@ export const normalizeOrderImages = async (order) => {
     if (imageKey) {
       productImage = isFullUrl(imageKey)
         ? imageKey
-        : getPublicMediaUrl(imageKey) || "";
+        : urlMap.get(imageKey) || "";
     }
 
     return {

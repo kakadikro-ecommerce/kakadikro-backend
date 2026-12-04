@@ -3,14 +3,13 @@ import { nonNumericString } from "../../shared/validation/string.js";
 
 export const passwordSchema = Joi.string()
   .trim()
-  .min(10)
-  .max(15)
-  .pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/)
+  .min(1)
+  .pattern(/[^A-Za-z0-9]/)
   .messages({
     "string.empty": "Password is required",
-    "string.min": "Password must be at least 10 characters",
+    "string.min": "Password is required",
     "string.pattern.base":
-      "Password must include uppercase, lowercase, number, and special character",
+      "Password must include at least one special character (e.g. @, !, #, $)",
   });
 
 export const registerValidation = Joi.object({
@@ -29,21 +28,20 @@ export const loginValidation = Joi.object({
     "string.email": "Valid email is required",
     "string.empty": "Valid email is required",
   }),
- password: Joi.string().required().messages({
-  "string.empty": "Password is required",
-})
+  password: Joi.string().required().messages({
+    "string.empty": "Password is required",
+  }),
 });
 
-
 export const updateProfileValidation = Joi.object({
-    name: nonNumericString("Name").min(3).optional().messages({
-        "string.min": "Name must be at least 3 characters",
-    }),
+  name: nonNumericString("Name").min(3).optional().messages({
+    "string.min": "Name must be at least 3 characters",
+  }),
 });
 
 export const changePasswordValidation = Joi.object({
-    currentPassword: Joi.string().trim().required().messages({
-        "string.empty": "Current password required",
-    }),
-    newPassword: passwordSchema,
+  currentPassword: Joi.string().trim().required().messages({
+    "string.empty": "Current password required",
+  }),
+  newPassword: passwordSchema,
 });

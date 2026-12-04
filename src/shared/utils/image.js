@@ -1,11 +1,12 @@
 import "dotenv/config";
+import {
+  getPresignedGetUrl,
+  getPresignedGetUrls,
+} from "../upload/presign.js";
 
 const normalizeBaseUrl = (value = "") => value.trim().replace(/\/+$/, "");
 
 const S3_BASE_URL = normalizeBaseUrl(process.env.S3_BASE_URL || "");
-const CLOUDFRONT_BASE_URL = normalizeBaseUrl(
-  process.env.CLOUDFRONT_BASE_URL || ""
-);
 
 const removeLeadingSlash = (value = "") => value.replace(/^\/+/, "");
 
@@ -25,14 +26,9 @@ const getKnownStorageHosts = () => {
   const region = process.env.AWS_REGION || "ap-south-1";
 
   const s3BaseHost = getHostname(S3_BASE_URL);
-  const cloudFrontHost = getHostname(CLOUDFRONT_BASE_URL);
 
   if (s3BaseHost) {
     hosts.add(s3BaseHost);
-  }
-
-  if (cloudFrontHost) {
-    hosts.add(cloudFrontHost);
   }
 
   if (bucket) {
@@ -63,8 +59,8 @@ const extractKeyFromUrl = (value) => {
     return pathname.slice(bucket.length + 1) || null;
   }
 
-  // Presigned S3 / CloudFront URLs may not match configured hosts exactly.
-  if (host.includes("amazonaws.com") || host.includes("cloudfront.net")) {
+  // Presigned S3 URLs and other absolute media URLs — use the object path.
+  if (host.includes("amazonaws.com") || pathname.startsWith("uploads/")) {
     return pathname || null;
   }
 
@@ -93,16 +89,8 @@ export const extractImageKey = (value) => {
   }
 };
 
-const encodeKeyPath = (key) =>
-  key
-    .split("/")
-    .map((segment) => encodeURIComponent(segment))
-    .join("/");
-
-export const getPublicMediaBaseUrl = () => CLOUDFRONT_BASE_URL || S3_BASE_URL;
-
-export const getPublicMediaUrl = (value) => {
-  const extractedKey = extractImageKey(value);
+export const getImageUrl = async (key) => {
+  const extractedKey = extractImageKey(key);
 
   if (!extractedKey) {
     return null;
@@ -112,15 +100,8 @@ export const getPublicMediaUrl = (value) => {
     return extractedKey;
   }
 
-  const base = getPublicMediaBaseUrl();
-  if (!base) {
-    return null;
-  }
-
-  return `${base}/${encodeKeyPath(extractedKey)}`;
+  return getPresignedGetUrl(extractedKey);
 };
-
-export const getImageUrl = async (key) => getPublicMediaUrl(key);
 
 export const normalizeImageRecordForStorage = (image = {}) => {
   const rawValue =
@@ -219,15 +200,7 @@ export const attachPresignedUrlsToProducts = async (products = []) => {
     collectSignableKey(product?.video?.url, keys);
   }
 
-  const urlMap = new Map();
-  for (const key of keys) {
-    const storageKey = extractImageKey(key);
-    if (!storageKey || isFullUrl(storageKey)) {
-      continue;
-    }
-
-    urlMap.set(storageKey, getPublicMediaUrl(storageKey));
-  }
+  const urlMap = await getPresignedGetUrls(keys);
 
   for (const product of plainProducts) {
     if (Array.isArray(product?.images)) {

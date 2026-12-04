@@ -8,7 +8,8 @@ import {
   ensureValidObjectId,
   forbidden,
 } from "../../shared/errors/http-error.js";
-import { getPublicMediaUrl } from "../../shared/utils/image.js";
+import { extractImageKey, isFullUrl } from "../../shared/utils/image.js";
+import { getPresignedGetUrls } from "../../shared/upload/presign.js";
 import {
   buildOrderItem,
   calculateTotals,
@@ -38,11 +39,23 @@ export const rejectClientPricing = (payload = {}) => {
   }
 };
 
-const buildLineItems = (orderItems, productsById) =>
-  orderItems.map((item) => {
+const buildLineItems = async (orderItems, productsById) => {
+  const imageKeys = orderItems.map((item) => {
+    const product = productsById.get(String(item.product));
+    return extractImageKey(item.productImage || product?.images?.[0]?.url || "");
+  });
+  const keysToSign = imageKeys.filter((key) => key && !isFullUrl(key));
+  const urlMap = await getPresignedGetUrls(keysToSign);
+
+  return orderItems.map((item, index) => {
     const product = productsById.get(String(item.product));
     const pricePaise = Math.round(Number(item.unitPrice) * 100);
-    const imageUrl = getPublicMediaUrl(item.productImage || product?.images?.[0]?.url || "") || "";
+    const imageKey = imageKeys[index];
+    const imageUrl = imageKey
+      ? isFullUrl(imageKey)
+        ? imageKey
+        : urlMap.get(imageKey) || ""
+      : "";
 
     return {
       sku: String(item.product),
@@ -55,6 +68,7 @@ const buildLineItems = (orderItems, productsById) =>
       ...(imageUrl ? { image_url: imageUrl } : {}),
     };
   });
+};
 
 const loadCart = async (actor) => {
   const filter = actor.userId
@@ -239,7 +253,7 @@ export const startMagicCheckout = async (actor, payload = {}, idempotencyKey = "
         currency: "INR",
         receipt: String(order._id).slice(0, 40),
         line_items_total: amountInPaise,
-        line_items: buildLineItems(orderItems, productMap),
+        line_items: await buildLineItems(orderItems, productMap),
         notes: {
           orderId: order._id.toString(),
           checkout: "magic",
