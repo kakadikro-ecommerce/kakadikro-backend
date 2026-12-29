@@ -15,17 +15,21 @@ dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
 const normalizeOrigin = (value = "") => value.trim().replace(/\/+$/, "");
 const defaultOrigins = [
-  "https://kakadikro.com",
-  "https://www.kakadikro.com",
-  "https://admin.kakadikro.com",
-  "http://localhost:8000",
-  "http://127.0.0.1:8000",
-  "http://localhost:3000",
-  "http://127.0.0.1:3000",
-  "http://localhost:5173",
-  "http://127.0.0.1:5173",
-  "https://kakadikro-website.vercel.app",
-  "https://kakadikro-admin.vercel.app",
+ "https://kakadikro.com",
+ "https://www.kakadikro.com",
+ "https://admin.kakadikro.com",
+ "https://kakadikro-admin1.pages.dev/",
+ "https://preview.admin.kakadikro.com/",
+ "https://preview.kakadikro.com/",
+ "https://website-4rs.pages.dev/",
+ "http://localhost:8000",
+ "http://127.0.0.1:8000",
+ "http://localhost:3000",
+ "http://127.0.0.1:3000",
+ "http://localhost:5173",
+ "http://127.0.0.1:5173",
+ "https://kakadikro-website.vercel.app",
+ "https://kakadikro-admin.vercel.app",
 ];
 const extraOrigins = (process.env.CLIENT_ORIGIN || "")
   .split(",")
