@@ -3,6 +3,7 @@ import {
   createBrandVideoValidation,
   updateBrandVideoValidation,
 } from "./brandVideo.validation.js";
+import { VIDEO_SOURCE } from "./brandVideo.utils.js";
 import {
   deleteFilesFromS3,
   uploadBrandVideoFromRequest,
@@ -27,8 +28,26 @@ export const createBrandVideo = async (req, res, next) => {
   let uploadedFile = null;
 
   try {
-    uploadedFile = await uploadBrandVideoFromRequest(req, res, { required: true });
-    const payload = parsePayload(createBrandVideoValidation, req.body);
+    const contentType = req.headers["content-type"] || "";
+    const isMultipart = contentType.includes("multipart/form-data");
+
+    if (isMultipart) {
+      uploadedFile = await uploadBrandVideoFromRequest(req, res, { required: false });
+    } else if ((req.body?.source || VIDEO_SOURCE.UPLOAD) === VIDEO_SOURCE.UPLOAD) {
+      uploadedFile = await uploadBrandVideoFromRequest(req, res, { required: true });
+    }
+
+    const payload = parsePayload(createBrandVideoValidation, req.body || {});
+
+    if (payload.source === VIDEO_SOURCE.UPLOAD && !uploadedFile) {
+      throw badRequest("Please upload an MP4 video");
+    }
+
+    if (payload.source !== VIDEO_SOURCE.UPLOAD && uploadedFile?.key) {
+      await deleteFilesFromS3([uploadedFile.key]);
+      uploadedFile = null;
+    }
+
     const brandVideo = await brandVideoService.createBrandVideo({
       file: uploadedFile,
       payload,
@@ -64,7 +83,21 @@ export const updateBrandVideo = async (req, res, next) => {
       uploadedFile = await uploadBrandVideoFromRequest(req, res, { required: false });
     }
 
-    const payload = parsePayload(updateBrandVideoValidation, req.body || {});
+    const rawBody = req.body || {};
+    const payload =
+      uploadedFile && Object.keys(rawBody).length === 0
+        ? {}
+        : parsePayload(updateBrandVideoValidation, rawBody);
+
+    if (
+      payload.source &&
+      payload.source !== VIDEO_SOURCE.UPLOAD &&
+      uploadedFile?.key
+    ) {
+      await deleteFilesFromS3([uploadedFile.key]);
+      uploadedFile = null;
+    }
+
     const brandVideo = await brandVideoService.updateBrandVideo(req.params.id, {
       file: uploadedFile,
       payload,

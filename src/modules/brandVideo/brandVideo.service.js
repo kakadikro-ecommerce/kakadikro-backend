@@ -10,7 +10,11 @@ import {
   extractImageKey,
   getImageUrl,
 } from "../../shared/utils/image.js";
-import { ensureFound, notFound } from "../../shared/errors/http-error.js";
+import { badRequest, ensureFound, notFound } from "../../shared/errors/http-error.js";
+import {
+  VIDEO_SOURCE,
+  normalizeExternalVideoUrl,
+} from "./brandVideo.utils.js";
 
 const variantLabel = (variant = {}) => {
   const name = typeof variant.name === "string" ? variant.name.trim() : "";
@@ -45,13 +49,32 @@ const resolveVariant = (product, variantName) => {
 };
 
 const signVideo = async (video) => {
-  if (!video?.url) return null;
+  if (!video) return null;
+
+  const source = video.source || VIDEO_SOURCE.UPLOAD;
+
+  if (source === VIDEO_SOURCE.INSTAGRAM || source === VIDEO_SOURCE.YOUTUBE) {
+    if (!video.embedUrl || !video.externalUrl) return null;
+
+    return {
+      source,
+      url: null,
+      externalUrl: video.externalUrl,
+      embedUrl: video.embedUrl,
+      altText: video.altText || "",
+    };
+  }
+
+  if (!video.url) return null;
 
   const storageKey = extractImageKey(video.url);
   const key = storageKey && !/^https?:\/\//i.test(storageKey) ? storageKey : undefined;
 
   return {
+    source: VIDEO_SOURCE.UPLOAD,
     url: await getImageUrl(video.url),
+    externalUrl: null,
+    embedUrl: null,
     altText: video.altText || "",
     ...(key ? { key } : {}),
   };
@@ -118,14 +141,48 @@ export const assertProductExists = async (productId) => {
   return product;
 };
 
+const buildVideoPayload = ({ source, file, externalUrl, altText = "" }) => {
+  if (source === VIDEO_SOURCE.UPLOAD) {
+    if (!file?.key) {
+      throw badRequest("Please upload an MP4 video");
+    }
+
+    return {
+      source: VIDEO_SOURCE.UPLOAD,
+      url: file.key,
+      externalUrl: null,
+      embedUrl: null,
+      altText,
+    };
+  }
+
+  if (source === VIDEO_SOURCE.INSTAGRAM || source === VIDEO_SOURCE.YOUTUBE) {
+    const normalized = normalizeExternalVideoUrl(source, externalUrl);
+
+    return {
+      source,
+      url: null,
+      externalUrl: normalized.externalUrl,
+      embedUrl: normalized.embedUrl,
+      altText,
+    };
+  }
+
+  throw badRequest("Unsupported video source");
+};
+
 export const createBrandVideo = async ({ file, payload, userId }) => {
   await assertProductExists(payload.productId);
 
+  const source = payload.source || VIDEO_SOURCE.UPLOAD;
+  const video = buildVideoPayload({
+    source,
+    file,
+    externalUrl: payload.externalUrl,
+  });
+
   const brandVideo = await BrandVideo.create({
-    video: {
-      url: file.key,
-      altText: "",
-    },
+    video,
     product: payload.productId,
     variantName: payload.variantName || "",
     sortOrder: payload.sortOrder ?? 0,
@@ -160,19 +217,57 @@ export const updateBrandVideo = async (id, { file, payload }) => {
     existing.isActive = payload.isActive;
   }
 
-  const previousKey = existing.video?.url;
+  const previousSource = existing.video?.source || VIDEO_SOURCE.UPLOAD;
+  const previousKey =
+    previousSource === VIDEO_SOURCE.UPLOAD
+      ? extractImageKey(existing.video?.url)
+      : null;
+  const targetSource = payload.source || previousSource;
+  const altText = existing.video?.altText || "";
 
-  if (file?.key) {
-    existing.video = {
-      url: file.key,
-      altText: existing.video?.altText || "",
-    };
+  if (targetSource === VIDEO_SOURCE.UPLOAD) {
+    if (file?.key) {
+      existing.video = buildVideoPayload({
+        source: VIDEO_SOURCE.UPLOAD,
+        file,
+        altText,
+      });
+    } else if (previousSource !== VIDEO_SOURCE.UPLOAD) {
+      throw badRequest("Please upload an MP4 video when switching to upload source");
+    } else {
+      existing.video = {
+        source: VIDEO_SOURCE.UPLOAD,
+        url: existing.video?.url,
+        externalUrl: null,
+        embedUrl: null,
+        altText,
+      };
+    }
+  } else if (
+    targetSource === VIDEO_SOURCE.INSTAGRAM ||
+    targetSource === VIDEO_SOURCE.YOUTUBE
+  ) {
+    if (payload.externalUrl !== undefined) {
+      existing.video = buildVideoPayload({
+        source: targetSource,
+        externalUrl: payload.externalUrl,
+        altText,
+      });
+    } else if (targetSource !== previousSource) {
+      throw badRequest("Please provide a valid externalUrl for the selected video source");
+    }
   }
 
   await existing.save();
 
-  if (file?.key && previousKey && previousKey !== file.key) {
-    await deleteFilesFromS3([extractImageKey(previousKey)]);
+  const shouldDeletePreviousS3 =
+    previousSource === VIDEO_SOURCE.UPLOAD &&
+    Boolean(previousKey) &&
+    (targetSource !== VIDEO_SOURCE.UPLOAD ||
+      (Boolean(file?.key) && previousKey !== file.key));
+
+  if (shouldDeletePreviousS3) {
+    await deleteFilesFromS3([previousKey]);
   }
 
   const populated = await loadPopulated(existing._id);
@@ -184,9 +279,15 @@ export const deleteBrandVideo = async (id) => {
     await BrandVideo.findById(id),
     "Brand video not found"
   );
-  const key = extractImageKey(existing.video?.url);
+  const source = existing.video?.source || VIDEO_SOURCE.UPLOAD;
+  const key =
+    source === VIDEO_SOURCE.UPLOAD ? extractImageKey(existing.video?.url) : null;
+
   await existing.deleteOne();
-  await deleteFilesFromS3([key]);
+
+  if (key) {
+    await deleteFilesFromS3([key]);
+  }
 };
 
 export const getBrandVideoById = async (id) => {
@@ -233,5 +334,8 @@ export const getPublicBrandVideos = async () => {
     items.map((item) => serializeBrandVideo(item))
   );
 
-  return serialized.filter((item) => item?.video?.url && item?.product?.slug);
+  return serialized.filter(
+    (item) =>
+      (item?.video?.url || item?.video?.embedUrl) && item?.product?.slug
+  );
 };
