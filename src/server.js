@@ -1,6 +1,7 @@
 import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
+import helmet from "helmet";
 import morgan from "morgan";
 import connectDB from "./config/database.js";
 import routes from "./routes/index.js";
@@ -11,6 +12,7 @@ import dns from "node:dns";
 dotenv.config({ override: true });
 
 const app = express();
+app.use(helmet());
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
 const normalizeOrigin = (value = "") => value.trim().replace(/\/+$/, "");

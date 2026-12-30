@@ -55,6 +55,8 @@ Thumbs.db
 # TEST FILES
 # ------------------------------
 coverage/
+test/
+testing/
 
 # ------------------------------
 # DATABASE FILES (LOCAL)

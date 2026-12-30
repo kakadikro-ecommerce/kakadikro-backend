@@ -51,7 +51,57 @@ const buildOrderLookupFilter = (orderId) => {
   return { _id: value, isActive: true };
 };
 
+const restoreAtomicInventory = async (adjustments = []) => {
+  for (const adj of adjustments) {
+    await Product.updateOne(
+      { _id: adj.productId, variants: { $elemMatch: adj.variantMatch } },
+      { $inc: { "variants.$.stock": adj.quantity } }
+    );
+  }
+};
+
+const reserveAtomicInventory = async (items = []) => {
+  const adjustments = [];
+
+  try {
+    for (const item of items) {
+      const variantMatch = {
+        ...(item.variantName ? { name: item.variantName } : { weight: item.weight }),
+        stock: { $gte: item.quantity },
+      };
+
+      const updated = await Product.findOneAndUpdate(
+        {
+          _id: item.product,
+          isActive: true,
+          variants: { $elemMatch: variantMatch },
+        },
+        { $inc: { "variants.$.stock": -item.quantity } },
+        { new: true }
+      );
+
+      if (!updated) {
+        throw badRequest(
+          `Insufficient stock for '${item.name}' (${item.weight}).`
+        );
+      }
+
+      adjustments.push({
+        productId: item.product,
+        variantMatch: item.variantName ? { name: item.variantName } : { weight: item.weight },
+        quantity: item.quantity,
+      });
+    }
+
+    return adjustments;
+  } catch (error) {
+    await restoreAtomicInventory(adjustments);
+    throw error;
+  }
+};
+
 export const createOrder = async (userId, payload) => {
+  let inventoryAdjustments = [];
   try {
     ensureValidObjectId(userId, "user");
 
@@ -84,6 +134,7 @@ export const createOrder = async (userId, payload) => {
 
     const productMap = new Map(products.map((product) => [product.id, product]));
 
+    const reservationItems = [];
     const orderItems = cart.items.map((item) => {
       const productId = item.product?._id
         ? item.product._id.toString()
@@ -100,7 +151,22 @@ export const createOrder = async (userId, payload) => {
         );
       }
 
-      return buildOrderItem(product, variant, item.quantity);
+      if (variant.stock < item.quantity) {
+        throw badRequest(
+          `Insufficient stock for '${product.name}' (${item.weight}). Available stock is ${variant.stock}.`
+        );
+      }
+
+      const orderItem = buildOrderItem(product, variant, item.quantity);
+      reservationItems.push({
+        product: product._id,
+        name: product.name,
+        weight: orderItem.weight,
+        variantName: variant.name || "",
+        quantity: item.quantity,
+      });
+
+      return orderItem;
     });
 
     const shippingConfig = getShippingConfig();
@@ -126,6 +192,8 @@ export const createOrder = async (userId, payload) => {
       fullName: user?.name || payload.shippingAddress.fullName,
     };
 
+    inventoryAdjustments = await reserveAtomicInventory(reservationItems);
+
     const createdOrder = await Order.create({
       user: userId,
       items: orderItems,
@@ -143,6 +211,9 @@ export const createOrder = async (userId, payload) => {
       await attachOrderRelations(Order.findById(createdOrder._id))
     );
   } catch (error) {
+    if (inventoryAdjustments.length > 0) {
+      await restoreAtomicInventory(inventoryAdjustments);
+    }
     rethrowOrderServiceError(error, "Failed to create order");
   }
 };

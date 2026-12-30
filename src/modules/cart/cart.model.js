@@ -99,7 +99,14 @@ cartSchema.index(
 const Cart = mongoose.model("Cart", cartSchema);
 
 export const ensureCartIndexes = async () => {
-  const indexes = await Cart.collection.indexes();
+  let indexes = [];
+  try {
+    indexes = await Cart.collection.indexes();
+  } catch (error) {
+    if (error?.code !== 26 && !/ns does not exist/i.test(error?.message || "")) {
+      throw error;
+    }
+  }
 
   for (const index of indexes) {
     const isUserIndex = index.key?.user === 1 && index.name !== "_id_";

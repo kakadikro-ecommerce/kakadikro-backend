@@ -30,16 +30,11 @@ const ownerFilter = (actor) => {
 
 const getOrCreateCart = async (actor) => {
   const filter = ownerFilter(actor);
-  let cart = await Cart.findOne(filter).select("+guestTokenHash");
-
-  if (!cart) {
-    cart = await Cart.create({
-      ...filter,
-      items: [],
-    });
-  }
-
-  return cart;
+  return Cart.findOneAndUpdate(
+    filter,
+    { $setOnInsert: { ...filter, items: [] } },
+    { upsert: true, new: true }
+  ).select("+guestTokenHash");
 };
 
 const actorFromUserId = (userIdOrActor) => {

@@ -95,7 +95,15 @@ paymentSchema.index(
 const Payment = mongoose.model("Payment", paymentSchema);
 
 export const ensurePaymentIndexes = async () => {
-  const indexes = await Payment.collection.indexes();
+  let indexes = [];
+  try {
+    indexes = await Payment.collection.indexes();
+  } catch (error) {
+    if (error?.code !== 26 && !/ns does not exist/i.test(error?.message || "")) {
+      throw error;
+    }
+  }
+
   const razorpayIndex = indexes.find(
     (index) => index.key?.razorpayOrderId === 1
   );
